@@ -18,7 +18,7 @@ router.post('/', async (req, res) => {
     name: req.body.name,
     description: req.body.description,
     frequency: req.body.frequency,
-    goal: req.body.goal
+    goal: req.body.goal,
   });
 
   try {
@@ -29,15 +29,39 @@ router.post('/', async (req, res) => {
   }
 });
 
+// Update a habit
+router.patch('/:id', async (req, res) => {
+    try {
+        const habit = await Habit.findById(req.params.id);
+        if(req.body.name != null) {
+            habit.name = req.body.name;
+        }
+        if(req.body.description != null) {
+            habit.description = req.body.description;
+        }
+        if(req.body.frequency != null) {
+            habit.frequency = req.body.frequency;
+        }
+        if(req.body.goal != null) {
+            habit.goal = req.body.goal;
+        }
+        const updatedHabit = await habit.save();
+        res.json(updatedHabit);
+    } catch (error) {
+        res.status(400).json({ message: error.message });
+    }
+});
+
 // Update habit progress
 router.post('/:id/progress', async (req, res) => {
   try {
     const habit = await Habit.findById(req.params.id);
-    habit.progress.push({
-      date: req.body.date || new Date(),
-      completed: req.body.completed,
-      notes: req.body.notes
-    });
+    const progress = {
+        date: req.body.date || new Date(),
+        completed: req.body.completed,
+        notes: req.body.notes
+    };
+    habit.progress.push(progress);
     const updatedHabit = await habit.save();
     res.json(updatedHabit);
   } catch (error) {

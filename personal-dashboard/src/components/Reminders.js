@@ -1,58 +1,50 @@
 import React, { useState, useEffect } from 'react';
 import { Typography, List, ListItem, ListItemText, ListItemButton, Checkbox, IconButton, TextField, Button, Box } from '@mui/material';
 import { Edit, Delete, Save } from '@mui/icons-material';
+import { getReminders, addReminder, deleteReminder, toggleReminder, updateReminder } from '../api/reminderApi';
 
 const Reminders = () => {
-  const [reminders, setReminders] = useState(() => {
-    try {
-      const raw = localStorage.getItem('reminders');
-      return raw ? JSON.parse(raw) : [
-        { id: 1, text: 'Call John', completed: false },
-        { id: 2, text: 'Buy groceries', completed: true },
-        { id: 3, text: 'Finish report', completed: false },
-      ];
-    } catch (e) {
-      return [
-        { id: 1, text: 'Call John', completed: false },
-        { id: 2, text: 'Buy groceries', completed: true },
-        { id: 3, text: 'Finish report', completed: false },
-      ];
-    }
-  });
+  const [reminders, setReminders] = useState([]);
   const [newReminder, setNewReminder] = useState('');
+  const [newDueDate, setNewDueDate] = useState('');
   const [editing, setEditing] = useState(null);
   const [editText, setEditText] = useState('');
 
-  const handleAdd = () => {
-    if (newReminder.trim()) {
-      setReminders([...reminders, { id: Date.now(), text: newReminder, completed: false }]);
-      setNewReminder('');
-    }
-  };
-
   useEffect(() => {
-    try {
-      localStorage.setItem('reminders', JSON.stringify(reminders));
-    } catch (e) {
-      console.error('Failed to persist reminders', e);
-    }
-  }, [reminders]);
+    const fetchReminders = async () => {
+      const fetchedReminders = await getReminders();
+      setReminders(fetchedReminders);
+    };
+    fetchReminders();
+  }, []);
 
-  const handleDelete = (id) => {
-    setReminders(reminders.filter(r => r.id !== id));
+  const handleAdd = async () => {
+    if (newReminder.trim() && newDueDate.trim()) {
+      const addedReminder = await addReminder({ title: newReminder, dueDate: newDueDate });
+      setReminders([...reminders, addedReminder]);
+      setNewReminder('');
+      setNewDueDate('');
+    }
   };
 
-  const handleToggle = (id) => {
-    setReminders(reminders.map(r => r.id === id ? { ...r, completed: !r.completed } : r));
+  const handleDelete = async (id) => {
+    await deleteReminder(id);
+    setReminders(reminders.filter(r => r._id !== id));
+  };
+
+  const handleToggle = async (id) => {
+    const updatedReminder = await toggleReminder(id);
+    setReminders(reminders.map(r => r._id === id ? updatedReminder : r));
   };
 
   const startEditing = (reminder) => {
-    setEditing(reminder.id);
-    setEditText(reminder.text);
+    setEditing(reminder._id);
+    setEditText(reminder.title);
   };
 
-  const handleEdit = (id) => {
-    setReminders(reminders.map(r => r.id === id ? { ...r, text: editText } : r));
+  const handleEdit = async (id) => {
+    const updatedReminder = await updateReminder(id, { title: editText });
+    setReminders(reminders.map(r => r._id === id ? updatedReminder : r));
     setEditing(null);
     setEditText('');
   };
@@ -60,7 +52,7 @@ const Reminders = () => {
   return (
     <div>
       <Typography variant="h6">Reminders & To-Dos</Typography>
-      <Box sx={{ display: 'flex', mb: 2 }}>
+      <Box sx={{ display: 'flex', mb: 2, gap: 1 }}>
         <TextField
           label="New Reminder"
           value={newReminder}
@@ -68,20 +60,30 @@ const Reminders = () => {
           size="small"
           fullWidth
         />
-        <Button onClick={handleAdd} variant="contained" sx={{ ml: 1 }}>Add</Button>
+        <TextField
+          label="Due Date"
+          type="date"
+          value={newDueDate}
+          onChange={(e) => setNewDueDate(e.target.value)}
+          size="small"
+          InputLabelProps={{
+            shrink: true,
+          }}
+        />
+        <Button onClick={handleAdd} variant="contained">Add</Button>
       </Box>
       <List>
         {reminders.map((reminder) => (
-          <ListItem key={reminder.id} disablePadding dense>
+          <ListItem key={reminder._id} disablePadding dense>
             <ListItemButton>
               <Checkbox
                 edge="start"
                 checked={reminder.completed}
-                onChange={() => handleToggle(reminder.id)}
+                onChange={() => handleToggle(reminder._id)}
                 sx={{ mr: 1 }}
-                inputProps={{ 'aria-label': `toggle reminder ${reminder.id}` }}
+                inputProps={{ 'aria-label': `toggle reminder ${reminder._id}` }}
               />
-              {editing === reminder.id ? (
+              {editing === reminder._id ? (
                 <TextField
                   value={editText}
                   onChange={(e) => setEditText(e.target.value)}
@@ -89,14 +91,14 @@ const Reminders = () => {
                   sx={{ flexGrow: 1 }}
                 />
               ) : (
-                <ListItemText primary={reminder.text} sx={{ textDecoration: reminder.completed ? 'line-through' : 'none' }} />
+                <ListItemText primary={reminder.title} secondary={new Date(reminder.dueDate).toLocaleDateString()} sx={{ textDecoration: reminder.completed ? 'line-through' : 'none' }} />
               )}
-              {editing === reminder.id ? (
-                <IconButton onClick={() => handleEdit(reminder.id)}><Save /></IconButton>
+              {editing === reminder._id ? (
+                <IconButton onClick={() => handleEdit(reminder._id)}><Save /></IconButton>
               ) : (
                 <IconButton onClick={() => startEditing(reminder)}><Edit /></IconButton>
               )}
-              <IconButton onClick={() => handleDelete(reminder.id)}><Delete /></IconButton>
+              <IconButton onClick={() => handleDelete(reminder._id)}><Delete /></IconButton>
             </ListItemButton>
           </ListItem>
         ))}

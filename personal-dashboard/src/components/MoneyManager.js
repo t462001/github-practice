@@ -16,32 +16,23 @@ import {
 } from '@mui/material';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Add as AddIcon, Remove as RemoveIcon } from '@mui/icons-material';
+import { getTransactions, addTransaction } from '../api/transactionApi';
 
 const MoneyManager = () => {
-  const [transactions, setTransactions] = useState(() => {
-    try {
-      const raw = localStorage.getItem('transactions');
-      return raw ? JSON.parse(raw) : [
-        { id: 1, type: 'income', description: 'Salary', amount: 4000 },
-        { id: 2, type: 'expense', description: 'Rent', amount: 1500 },
-        { id: 3, type: 'expense', description: 'Groceries', amount: 400 },
-        { id: 4, type: 'expense', description: 'Utilities', amount: 200 },
-        { id: 5, type: 'expense', description: 'Dining Out', amount: 300 },
-      ];
-    } catch (e) {
-      return [
-        { id: 1, type: 'income', description: 'Salary', amount: 4000 },
-        { id: 2, type: 'expense', description: 'Rent', amount: 1500 },
-        { id: 3, type: 'expense', description: 'Groceries', amount: 400 },
-        { id: 4, type: 'expense', description: 'Utilities', amount: 200 },
-        { id: 5, type: 'expense', description: 'Dining Out', amount: 300 },
-      ];
-    }
-  });
+  const [transactions, setTransactions] = useState([]);
   const [open, setOpen] = useState(false);
   const [transactionType, setTransactionType] = useState('income'); // 'income' or 'expense'
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
+  const [category, setCategory] = useState('');
+
+  useEffect(() => {
+    const fetchTransactions = async () => {
+      const fetchedTransactions = await getTransactions();
+      setTransactions(fetchedTransactions);
+    };
+    fetchTransactions();
+  }, []);
 
   const handleOpen = (type) => {
     setTransactionType(type);
@@ -52,30 +43,21 @@ const MoneyManager = () => {
     setOpen(false);
     setDescription('');
     setAmount('');
+    setCategory('');
   };
 
-  const handleAddTransaction = () => {
-    if (description.trim() && amount > 0) {
-      setTransactions([
-        ...transactions,
-        {
-          id: Date.now(),
-          type: transactionType,
-          description,
-          amount: parseFloat(amount),
-        },
-      ]);
+  const handleAddTransaction = async () => {
+    if (description.trim() && amount > 0 && category.trim()) {
+      const newTransaction = await addTransaction({
+        type: transactionType,
+        description,
+        amount: parseFloat(amount),
+        category,
+      });
+      setTransactions([...transactions, newTransaction]);
       handleClose();
     }
   };
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('transactions', JSON.stringify(transactions));
-    } catch (e) {
-      console.error('Failed to persist transactions', e);
-    }
-  }, [transactions]);
 
   const totalIncome = transactions
     .filter((t) => t.type === 'income')
@@ -114,13 +96,13 @@ const MoneyManager = () => {
       <Typography variant="subtitle1" sx={{ mt: 2 }}>Recent Transactions</Typography>
       <List sx={{ flexGrow: 1, overflow: 'auto' }}>
         {transactions.slice(-5).reverse().map((t) => (
-          <ListItem key={t.id}>
+          <ListItem key={t._id}>
             <ListItemIcon>
               {t.type === 'income' ? <AddIcon color="success" /> : <RemoveIcon color="error" />}
             </ListItemIcon>
             <ListItemText
               primary={t.description}
-              secondary={`$${t.amount.toFixed(2)}`}
+              secondary={`${t.amount.toFixed(2)}`}
             />
           </ListItem>
         ))}
@@ -147,6 +129,15 @@ const MoneyManager = () => {
             variant="standard"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
+          />
+          <TextField
+            margin="dense"
+            label="Category"
+            type="text"
+            fullWidth
+            variant="standard"
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
           />
         </DialogContent>
         <DialogActions>

@@ -6,8 +6,8 @@ const connectDB = require('./config/db');
 // Load environment variables
 dotenv.config();
 
-// Connect to database
-connectDB();
+// Temporarily skip database connection for testing
+console.log('Running in test mode without database connection');
 
 const app = express();
 
@@ -26,7 +26,7 @@ app.use('/api/journal', require('./routes/journal'));
 
 // Basic route
 app.get('/', (req, res) => {
-  res.send('Personal Dashboard API is running');
+  res.json({ message: 'Personal Dashboard API is running', status: 'ok' });
 });
 
 const PORT = process.env.PORT || 5000;

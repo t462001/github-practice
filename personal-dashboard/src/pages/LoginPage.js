@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { Button, TextField, Typography, Container, Box, Paper } from '@mui/material';
+import { login } from '../api/authApi';
 
 const LoginPage = () => {
   const [email, setEmail] = useState('');
@@ -8,12 +9,12 @@ const LoginPage = () => {
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  const handleLogin = () => {
-    // Basic validation
-    if (email === 'test@example.com' && password === 'password') {
-      navigate('/welcome');
-    } else {
-      setError("Are you sure you're you?");
+  const handleLogin = async () => {
+    try {
+      await login(email, password);
+      navigate('/dashboard');
+    } catch (error) {
+      setError('Invalid email or password');
     }
   };
 
@@ -68,6 +69,11 @@ const LoginPage = () => {
             <Button variant="outlined" startIcon={<img src="/apple-logo.svg" alt="Apple" style={{ width: 20, height: 20 }} />}>
               Apple
             </Button>
+          </Box>
+          <Box sx={{ mt: 2, textAlign: 'center' }}>
+            <Link to="/register">
+              Don't have an account? Sign Up
+            </Link>
           </Box>
         </Box>
       </Paper>

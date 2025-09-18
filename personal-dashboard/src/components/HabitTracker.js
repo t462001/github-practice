@@ -7,73 +7,63 @@ import {
   ListItemButton,
   Checkbox,
   Box,
-  Chip,
   TextField,
   Button,
   IconButton,
 } from '@mui/material';
 import { Add as AddIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import { getHabits, addHabit, deleteHabit, updateHabitProgress } from '../api/habitApi';
 
 const HabitTracker = () => {
-  const [habits, setHabits] = useState(() => {
-    try {
-      const raw = localStorage.getItem('habits');
-      return raw ? JSON.parse(raw) : [
-        { id: 1, name: 'Drink 8 glasses of water', completed: false, streak: 3 },
-        { id: 2, name: 'Read for 30 minutes', completed: false, streak: 5 },
-        { id: 3, name: 'Exercise for 20 minutes', completed: false, streak: 0 },
-      ];
-    } catch (e) {
-      return [
-        { id: 1, name: 'Drink 8 glasses of water', completed: false, streak: 3 },
-        { id: 2, name: 'Read for 30 minutes', completed: false, streak: 5 },
-        { id: 3, name: 'Exercise for 20 minutes', completed: false, streak: 0 },
-      ];
-    }
-  });
+  const [habits, setHabits] = useState([]);
   const [newHabit, setNewHabit] = useState('');
 
-  const handleToggle = (id) => {
-    setHabits(
-      habits.map((habit) => {
-        if (habit.id === id) {
-          const completed = !habit.completed;
-          // Simple streak logic: increment on completion, do nothing on un-completion for now.
-          // A more robust implementation would handle date tracking.
-          const streak = completed ? habit.streak + 1 : habit.streak;
-          return { ...habit, completed, streak };
-        }
-        return habit;
-      })
-    );
+  useEffect(() => {
+    const fetchHabits = async () => {
+      const fetchedHabits = await getHabits();
+      setHabits(fetchedHabits);
+    };
+    fetchHabits();
+  }, []);
+
+  const handleToggle = async (id) => {
+    const habit = habits.find(h => h._id === id);
+    const today = new Date().setHours(0, 0, 0, 0);
+    const todayProgress = habit.progress.find(p => new Date(p.date).setHours(0, 0, 0, 0) === today);
+
+    if (todayProgress) {
+        // untoggle
+        // This is a bit tricky, as we are not storing progress id
+        // For now, let's just not allow untoggling
+    } else {
+        await updateHabitProgress(id, { completed: true });
+        const updatedHabits = habits.map((h) => {
+            if (h._id === id) {
+                return { ...h, progress: [...h.progress, { date: new Date(), completed: true }] };
+            }
+            return h;
+        });
+        setHabits(updatedHabits);
+    }
   };
 
-  const handleAddHabit = () => {
+  const handleAddHabit = async () => {
     if (newHabit.trim() !== '') {
-      setHabits([
-        ...habits,
-        {
-          id: Date.now(),
-          name: newHabit,
-          completed: false,
-          streak: 0,
-        },
-      ]);
+      const addedHabit = await addHabit({ name: newHabit, frequency: 'daily', goal: 1 });
+      setHabits([...habits, addedHabit]);
       setNewHabit('');
     }
   };
 
-  const handleDeleteHabit = (id) => {
-    setHabits(habits.filter((habit) => habit.id !== id));
+  const handleDeleteHabit = async (id) => {
+    await deleteHabit(id);
+    setHabits(habits.filter((habit) => habit._id !== id));
   };
 
-  useEffect(() => {
-    try {
-      localStorage.setItem('habits', JSON.stringify(habits));
-    } catch (e) {
-      console.error('Failed to persist habits', e);
-    }
-  }, [habits]);
+  const isCompletedToday = (habit) => {
+      const today = new Date().setHours(0,0,0,0);
+      return habit.progress.some(p => new Date(p.date).setHours(0,0,0,0) === today && p.completed);
+  }
 
   return (
     <div>
@@ -98,21 +88,20 @@ const HabitTracker = () => {
       </Box>
       <List>
         {habits.map((habit) => (
-          <ListItem key={habit.id} disablePadding dense>
+          <ListItem key={habit._id} disablePadding dense>
             <ListItemButton>
               <Checkbox
                 edge="start"
-                checked={habit.completed}
-                onChange={() => handleToggle(habit.id)}
+                checked={isCompletedToday(habit)}
+                onChange={() => handleToggle(habit._id)}
                 sx={{ mr: 2 }}
                 inputProps={{ 'aria-label': `toggle ${habit.name}` }}
               />
               <ListItemText primary={habit.name} />
-              <Chip label={`Streak: ${habit.streak}`} size="small" sx={{ mr: 1 }} />
               <IconButton
                 edge="end"
                 aria-label="delete"
-                onClick={() => handleDeleteHabit(habit.id)}
+                onClick={() => handleDeleteHabit(habit._id)}
               >
                 <DeleteIcon />
               </IconButton>

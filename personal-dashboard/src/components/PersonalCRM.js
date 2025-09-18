@@ -19,32 +19,20 @@ import {
   DialogActions,
 } from '@mui/material';
 import { Add as AddIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import { getContacts, addContact, deleteContact } from '../api/contactApi';
 
 const PersonalCRM = () => {
-  const [contacts, setContacts] = useState([
-    { id: 1, name: 'John Doe', lastContacted: '2 weeks ago', avatar: 'J', notes: 'Met at the tech conference.' },
-    { id: 2, name: 'Jane Smith', lastContacted: '1 month ago', avatar: 'S', notes: 'Loves hiking.' },
-    { id: 3, name: 'Peter Jones', lastContacted: '3 days ago', avatar: 'P', notes: 'Follow up about the project.' },
-  ]);
-  
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem('contacts');
-      if (raw) setContacts(JSON.parse(raw));
-    } catch (e) {
-      console.error('Failed to load contacts from storage', e);
-    }
-  }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('contacts', JSON.stringify(contacts));
-    } catch (e) {
-      console.error('Failed to persist contacts', e);
-    }
-  }, [contacts]);
+  const [contacts, setContacts] = useState([]);
   const [open, setOpen] = useState(false);
   const [newContact, setNewContact] = useState({ name: '', notes: '' });
+
+  useEffect(() => {
+    const fetchContacts = async () => {
+      const fetchedContacts = await getContacts();
+      setContacts(fetchedContacts);
+    };
+    fetchContacts();
+  }, []);
 
   const handleOpen = () => setOpen(true);
   const handleClose = () => {
@@ -52,25 +40,28 @@ const PersonalCRM = () => {
     setNewContact({ name: '', notes: '' });
   };
 
-  const handleAddContact = () => {
+  const handleAddContact = async () => {
     if (newContact.name.trim()) {
-      setContacts([
-        ...contacts,
-        {
-          id: Date.now(),
-          name: newContact.name,
-          notes: newContact.notes,
-          lastContacted: 'Just now',
-          avatar: newContact.name.charAt(0).toUpperCase(),
-        },
-      ]);
+      const addedContact = await addContact(newContact);
+      setContacts([...contacts, addedContact]);
       handleClose();
     }
   };
 
-  const handleDeleteContact = (id) => {
-    setContacts(contacts.filter((contact) => contact.id !== id));
+  const handleDeleteContact = async (id) => {
+    await deleteContact(id);
+    setContacts(contacts.filter((contact) => contact._id !== id));
   };
+
+  const formatLastContact = (date) => {
+    if (!date) return 'Never';
+    const now = new Date();
+    const lastContactDate = new Date(date);
+    const diffDays = Math.floor((now - lastContactDate) / (1000 * 60 * 60 * 24));
+    if (diffDays === 0) return 'Today';
+    if (diffDays === 1) return 'Yesterday';
+    return `${diffDays} days ago`;
+  }
 
   return (
     <Paper sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }}>
@@ -82,24 +73,24 @@ const PersonalCRM = () => {
       </Box>
       <List sx={{ flexGrow: 1, overflow: 'auto' }}>
         {contacts.map((contact, index) => (
-          <React.Fragment key={contact.id}>
+          <React.Fragment key={contact._id}>
             <ListItem disablePadding>
               <ListItemButton>
                 <ListItemAvatar>
-                  <Avatar>{contact.avatar}</Avatar>
+                  <Avatar>{contact.name.charAt(0).toUpperCase()}</Avatar>
                 </ListItemAvatar>
                 <ListItemText
                   primary={contact.name}
                   secondary={
                     <>
                       <Typography component="span" variant="body2" color="text.primary">
-                        {`Last contacted: ${contact.lastContacted}`}
+                        {`Last contacted: ${formatLastContact(contact.lastContact)}`}
                       </Typography>
                       {` — ${contact.notes}`}
                     </>
                   }
                 />
-                <IconButton edge="end" aria-label="delete" onClick={() => handleDeleteContact(contact.id)}>
+                <IconButton edge="end" aria-label="delete" onClick={() => handleDeleteContact(contact._id)}>
                   <DeleteIcon />
                 </IconButton>
               </ListItemButton>

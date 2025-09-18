@@ -1,36 +1,48 @@
-import React, { useState } from 'react';
-import { Typography, Button, Box, Dialog, DialogTitle, DialogContent, DialogActions, TextField, List, ListItem, ListItemText } from '@mui/material';
+import React, { useState, useEffect } from 'react';
+import {
+  Typography,
+  Button,
+  Box,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  List,
+  ListItem,
+  ListItemText,
+  Select,
+  MenuItem,
+  FormControl,
+  InputLabel
+} from '@mui/material';
+import { getJournalEntries, addJournalEntry } from '../api/journalApi';
 
 const DailyJournaling = () => {
   const [open, setOpen] = useState(false);
-  const [entries, setEntries] = useState([
-    { id: 1, text: 'Had a productive morning.' },
-  ]);
-  React.useEffect(() => {
-    try {
-      const raw = localStorage.getItem('journalEntries');
-      if (raw) setEntries(JSON.parse(raw));
-    } catch (e) {
-      console.error('Failed to load journal entries', e);
-    }
-  }, []);
-
-  React.useEffect(() => {
-    try {
-      localStorage.setItem('journalEntries', JSON.stringify(entries));
-    } catch (e) {
-      console.error('Failed to persist journal entries', e);
-    }
-  }, [entries]);
+  const [entries, setEntries] = useState([]);
   const [input, setInput] = useState('');
+  const [mood, setMood] = useState('neutral');
+
+  useEffect(() => {
+    if (open) {
+      const fetchEntries = async () => {
+        const fetchedEntries = await getJournalEntries();
+        setEntries(fetchedEntries);
+      };
+      fetchEntries();
+    }
+  }, [open]);
 
   const handleOpen = () => setOpen(true);
   const handleClose = () => setOpen(false);
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (input.trim()) {
-      setEntries([...entries, { id: Date.now(), text: input }]);
+      const newEntry = await addJournalEntry({ content: input, mood });
+      setEntries([newEntry, ...entries]);
       setInput('');
+      setMood('neutral');
     }
   };
 
@@ -47,8 +59,8 @@ const DailyJournaling = () => {
         <DialogContent>
           <List>
             {entries.map((e) => (
-              <ListItem key={e.id}>
-                <ListItemText primary={e.text} />
+              <ListItem key={e._id}>
+                <ListItemText primary={e.content} secondary={new Date(e.date).toLocaleDateString()} />
               </ListItem>
             ))}
           </List>
@@ -60,8 +72,17 @@ const DailyJournaling = () => {
             value={input}
             onChange={(e) => setInput(e.target.value)}
             sx={{ mt: 2 }}
-            onKeyDown={(e) => e.key === 'Enter' && handleAdd()}
           />
+          <FormControl fullWidth sx={{ mt: 2 }}>
+            <InputLabel>Mood</InputLabel>
+            <Select value={mood} label="Mood" onChange={(e) => setMood(e.target.value)}>
+              <MenuItem value="great">Great</MenuItem>
+              <MenuItem value="good">Good</MenuItem>
+              <MenuItem value="neutral">Neutral</MenuItem>
+              <MenuItem value="bad">Bad</MenuItem>
+              <MenuItem value="terrible">Terrible</MenuItem>
+            </Select>
+          </FormControl>
         </DialogContent>
         <DialogActions>
           <Button onClick={handleClose}>Close</Button>
